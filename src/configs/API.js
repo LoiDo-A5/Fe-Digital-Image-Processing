@@ -54,6 +54,7 @@ const API = {
     HISTOGRAM_EQUALIZATION: `${API_ROOT}/image-processing/histogram-equalization/`,
     MULTIPLE_EFFECTS: `${API_ROOT}/image-processing/multiple-effects/`,
     DOWNLOAD: `${API_ROOT}/image-processing/download/`,
+    COLOR_ANALYSIS: `${API_ROOT}/image-processing/color-analysis/`,
   },
 };
 

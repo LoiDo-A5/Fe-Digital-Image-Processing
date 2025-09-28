@@ -13,6 +13,7 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  TextField,
   Chip,
   Alert,
   CircularProgress,
@@ -96,6 +97,19 @@ const ImageProcessor: React.FC = () => {
     dataUrl: string;
     fileName: string;
   }>>([]);
+  
+  // Color Analysis states
+  const [caMode, setCaMode] = useState<'dominant_colors' | 'color_detection' | 'color_quantization' | 'color_mask' | 'multi_segment'>('dominant_colors');
+  const [caNumColors, setCaNumColors] = useState<number>(5);
+  const [caTargetColor, setCaTargetColor] = useState<string>('#FF0000');
+  const [caTolerance, setCaTolerance] = useState<number>(30);
+  const [caQuantLevels, setCaQuantLevels] = useState<number>(8);
+  const [caColorSpace, setCaColorSpace] = useState<'HSV' | 'RGB'>('HSV');
+  const [caLowerRange, setCaLowerRange] = useState<string>('0,50,50');
+  const [caUpperRange, setCaUpperRange] = useState<string>('10,255,255');
+  const [caNumSegments, setCaNumSegments] = useState<number>(5);
+  const [caSegMethod, setCaSegMethod] = useState<'kmeans' | 'watershed'>('kmeans');
+  const [caResult, setCaResult] = useState<any>(null);
   
   // Controls
   const [brightness, setBrightness] = useState(0);
@@ -204,6 +218,59 @@ const ImageProcessor: React.FC = () => {
       d[i + 2] = Math.max(0, Math.min(255, c * (d[i + 2] - 128) + 128 + bOffset));
     }
     return data;
+  };
+
+  // ===== Color Analysis submission =====
+  const submitColorAnalysis = async () => {
+    if (!selectedFile) { setError('Vui lòng chọn một file ảnh'); return; }
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    setCaResult(null);
+    try {
+      const formData = new FormData();
+      formData.append('image', selectedFile);
+      formData.append('mode', caMode);
+      if (caMode === 'dominant_colors') {
+        formData.append('num_colors', String(caNumColors));
+      } else if (caMode === 'color_detection') {
+        formData.append('target_color', caTargetColor);
+        formData.append('tolerance', String(caTolerance));
+      } else if (caMode === 'color_quantization') {
+        formData.append('quantization_levels', String(caQuantLevels));
+      } else if (caMode === 'color_mask') {
+        formData.append('color_space', caColorSpace);
+        // Backend expects JSON-like arrays as strings per docs
+        const lower = '[' + caLowerRange + ']';
+        const upper = '[' + caUpperRange + ']';
+        formData.append('lower_range', lower);
+        formData.append('upper_range', upper);
+      } else if (caMode === 'multi_segment') {
+        formData.append('num_segments', String(caNumSegments));
+        formData.append('segmentation_method', caSegMethod);
+      }
+
+      const resp = await fetch(API.IMAGE_PROCESSING.COLOR_ANALYSIS, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        setError(data?.message || 'Lỗi phân tích màu');
+      } else {
+        setCaResult(data);
+        setSuccess(data.message || 'Phân tích màu thành công');
+        const imgCandidate = (data.mask || data.quantized_image || data.processed_image);
+        if (imgCandidate) {
+          setProcessedImage(imgCandidate);
+          addToHistory(imgCandidate, ['color_analysis:' + caMode]);
+        }
+      }
+    } catch (e) {
+      setError('Lỗi kết nối khi gọi Color Analysis');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const hsvChannelOptions = [
@@ -476,6 +543,154 @@ const ImageProcessor: React.FC = () => {
       <Typography variant="h4" component="h1" gutterBottom align="center" sx={{ mb: 4 }}>
         🖼️ Ứng dụng Xử lý Ảnh
       </Typography>
+
+      {/* Color Analysis - important feature on top */}
+      <Paper elevation={4} sx={{ p: 3, mb: 3, borderLeft: '6px solid #1976d2' }}>
+        <Typography variant="h6" gutterBottom>
+          🎯 Phân tích & Phân biệt Màu (Color Analysis)
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <FormControl fullWidth>
+              <InputLabel>Chế độ</InputLabel>
+              <Select value={caMode} label="Chế độ" onChange={(e) => setCaMode(e.target.value as any)}>
+                <MenuItem value="dominant_colors">Dominant Colors</MenuItem>
+                <MenuItem value="color_detection">Color Detection</MenuItem>
+                <MenuItem value="color_quantization">Color Quantization</MenuItem>
+                <MenuItem value="color_mask">Color Mask</MenuItem>
+                <MenuItem value="multi_segment">Multi-Segment</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+          {/* Mode specific inputs */}
+          {caMode === 'dominant_colors' && (
+            <Grid item xs={12} md={6}>
+              <TextField fullWidth type="number" label="Số màu chủ đạo (2-20)" value={caNumColors} onChange={(e) => setCaNumColors(Number(e.target.value))} />
+            </Grid>
+          )}
+          {caMode === 'color_detection' && (
+            <>
+              <Grid item xs={12} md={4}>
+                <TextField fullWidth label="Màu mục tiêu (#RRGGBB)" value={caTargetColor} onChange={(e) => setCaTargetColor(e.target.value)} />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField fullWidth type="number" label="Tolerance (1-100)" value={caTolerance} onChange={(e) => setCaTolerance(Number(e.target.value))} />
+              </Grid>
+            </>
+          )}
+          {caMode === 'color_quantization' && (
+            <Grid item xs={12} md={6}>
+              <TextField fullWidth type="number" label="Quantization Levels (2-32)" value={caQuantLevels} onChange={(e) => setCaQuantLevels(Number(e.target.value))} />
+            </Grid>
+          )}
+          {caMode === 'color_mask' && (
+            <>
+              <Grid item xs={12} md={3}>
+                <FormControl fullWidth>
+                  <InputLabel>Color Space</InputLabel>
+                  <Select value={caColorSpace} label="Color Space" onChange={(e) => setCaColorSpace(e.target.value as any)}>
+                    <MenuItem value="HSV">HSV</MenuItem>
+                    <MenuItem value="RGB">RGB</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField fullWidth label="Lower Range (e.g. 0,50,50)" value={caLowerRange} onChange={(e) => setCaLowerRange(e.target.value)} />
+              </Grid>
+              <Grid item xs={12} md={5}>
+                <TextField fullWidth label="Upper Range (e.g. 10,255,255)" value={caUpperRange} onChange={(e) => setCaUpperRange(e.target.value)} />
+              </Grid>
+            </>
+          )}
+          {caMode === 'multi_segment' && (
+            <>
+              <Grid item xs={12} md={4}>
+                <TextField fullWidth type="number" label="Số vùng (2-15)" value={caNumSegments} onChange={(e) => setCaNumSegments(Number(e.target.value))} />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <FormControl fullWidth>
+                  <InputLabel>Phương pháp</InputLabel>
+                  <Select value={caSegMethod} label="Phương pháp" onChange={(e) => setCaSegMethod(e.target.value as any)}>
+                    <MenuItem value="kmeans">kmeans</MenuItem>
+                    <MenuItem value="watershed">watershed</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
+            </>
+          )}
+          <Grid item xs={12}>
+            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+              <Button variant="contained" onClick={submitColorAnalysis} disabled={loading || !selectedFile}>
+                Phân tích màu
+              </Button>
+            </Box>
+          </Grid>
+        </Grid>
+        {/* Render results */}
+        {caResult && (
+          <Box sx={{ mt: 2 }}>
+            {caResult.dominant_colors && (
+              <Box>
+                <Typography variant="subtitle1">Bảng màu chủ đạo</Typography>
+                <Grid container spacing={1} sx={{ mt: 1 }}>
+                  {caResult.dominant_colors.map((c: any, idx: number) => (
+                    <Grid item key={idx}>
+                      <Box sx={{ width: 36, height: 36, borderRadius: 1, border: '1px solid #ccc', backgroundColor: c.color_hex }} title={`${c.color_hex} - ${c.percentage?.toFixed?.(1) ?? c.percentage}%`} />
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
+            )}
+            {caResult.mask && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle1">Mask</Typography>
+                <Box sx={{ textAlign: 'center' }}>
+                  <ImagePreview src={caResult.mask} alt="Mask" />
+                </Box>
+              </Box>
+            )}
+            {caResult.quantized_image && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle1">Quantized Image</Typography>
+                <Box sx={{ textAlign: 'center' }}>
+                  <ImagePreview src={caResult.quantized_image} alt="Quantized" />
+                </Box>
+                {caResult.color_palette && (
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="subtitle2">Palette</Typography>
+                    <Grid container spacing={1}>
+                      {caResult.color_palette.map((c: any, idx: number) => (
+                        <Grid item key={idx}>
+                          <Box sx={{ width: 28, height: 28, borderRadius: 1, border: '1px solid #ccc', backgroundColor: c.color_hex }} title={c.color_hex} />
+                        </Grid>
+                      ))}
+                    </Grid>
+                  </Box>
+                )}
+              </Box>
+            )}
+            {caResult.segments && Array.isArray(caResult.segments) && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle1">Các vùng phân đoạn</Typography>
+                <Grid container spacing={2} sx={{ mt: 1 }}>
+                  {caResult.segments.map((seg: any, idx: number) => (
+                    <Grid item xs={12} sm={6} md={4} key={idx}>
+                      <Card>
+                        <CardContent>
+                          <Typography variant="subtitle2">Segment {seg.segment_id} - {seg.coverage_percentage}%</Typography>
+                          <Box sx={{ textAlign: 'center', mt: 1 }}>
+                            <ImagePreview src={seg.mask} alt={`Segment ${seg.segment_id}`} />
+                          </Box>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
+            )}
+          </Box>
+        )}
+      </Paper>
 
       {/* Mode Toggle */}
       <Paper elevation={3} sx={{ p: 2, mb: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
