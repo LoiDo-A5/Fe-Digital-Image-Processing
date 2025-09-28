@@ -18,7 +18,6 @@ const HeaderPage: React.FC = () => {
   const router = useRouter();
   const user = useSelector((state: RootState) => state.auth.account.user);
 
-  console.log('user', user.role)
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [isClient, setIsClient] = useState(false);
@@ -108,7 +107,7 @@ const HeaderPage: React.FC = () => {
                     src={isClient ? user?.avatar : undefined}
                   />
                   <div>
-                    <div className={classes.textUserName}>{user?.name}</div>
+                    <div className={classes.textUserName}>{user?.username || 'User'}</div>
                     <div className={classes.textEmail}>{user?.email}</div>
                   </div>
                 </div>
