@@ -46,6 +46,15 @@ const API = {
   SETTING: {
     SYSTEM: `${API_ROOT}/accounts/system_setting/`,
   },
+  IMAGE_PROCESSING: {
+    GRAYSCALE: `${API_ROOT}/api/image-processing/grayscale/`,
+    NEGATIVE: `${API_ROOT}/api/image-processing/negative/`,
+    BRIGHTNESS_CONTRAST: `${API_ROOT}/api/image-processing/brightness-contrast/`,
+    HSV_CHANNELS: `${API_ROOT}/api/image-processing/hsv-channels/`,
+    HISTOGRAM_EQUALIZATION: `${API_ROOT}/api/image-processing/histogram-equalization/`,
+    MULTIPLE_EFFECTS: `${API_ROOT}/api/image-processing/multiple-effects/`,
+    DOWNLOAD: `${API_ROOT}/api/image-processing/download/`,
+  },
 };
 
 export default API;
