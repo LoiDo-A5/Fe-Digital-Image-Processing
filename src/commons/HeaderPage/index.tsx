@@ -39,40 +39,8 @@ const HeaderPage: React.FC = () => {
     setAnchorEl(null);
   };
 
-  const handleClickMyAccount = () => {
-    router.push(Routes.MyAccount);
-  };
-
-  const handleClickSinUp = () => {
-    router.push(Routes.Signup);
-  }
-
   const goHome = () => {
     router.push(Routes.Home);
-  }
-
-  const handleClickClassManage = () => {
-    router.push(Routes.ClassManagement);
-  };
-
-  const handleClickAddStudentToClass = () => {
-    router.push(Routes.AddStudentToClass);
-  }
-
-  const handleClickSubject = () => {
-    router.push(Routes.Subject);
-  }
-
-  const handleClickSubjectScore = () => {
-    router.push(Routes.SubjectScore);
-  }
-
-  const handleClickChangeSystemAge = () => {
-    router.push(Routes.SystemSettingPage);
-  }
-
-  const handleClickClassSettingPage = () => {
-    router.push(Routes.ClassSettingPage);
   }
 
   useEffect(() => {
@@ -148,48 +116,6 @@ const HeaderPage: React.FC = () => {
 
               <Divider />
 
-              {/* Only show if user.role !== 1 */}
-              {user?.role !== 1 && (
-                <>
-                  <MenuItem className={classes.menuItemHelp} onClick={handleClickMyAccount}>
-                    {'Tài khoản của tôi'}
-                  </MenuItem>
-
-                  <MenuItem onClick={handleClickSinUp} className={classes.menuItemHelp}>
-                    {'Tạo tài khoản cho học sinh'}
-                  </MenuItem>
-
-                  <MenuItem onClick={handleClickClassManage} className={classes.menuItemHelp}>
-                    {'Tạo khối lớp và lớp học'}
-                  </MenuItem>
-
-                  <MenuItem onClick={handleClickAddStudentToClass} className={classes.menuItemHelp}>
-                    {'Thêm học sinh vào lớp học'}
-                  </MenuItem>
-
-                  <MenuItem onClick={handleClickSubject} className={classes.menuItemHelp}>
-                    {'Quản lý môn học'}
-                  </MenuItem>
-
-                  <MenuItem onClick={handleClickSubjectScore} className={classes.menuItemHelp}>
-                    {'Nhập điểm môn học cho học sinh'}
-                  </MenuItem>
-
-                  <MenuItem style={{
-                    wordWrap: 'break-word',
-                    whiteSpace: 'normal',
-                    overflow: 'hidden',
-                  }} onClick={handleClickChangeSystemAge} className={classes.menuItemHelp}>
-                    {'Thay đổi tuổi tối thiểu,tối đa, sĩ số lớp, điểm chuẩn'}
-                  </MenuItem>
-
-
-                  <MenuItem onClick={handleClickClassSettingPage} className={classes.menuItemHelp}>
-                    {'Quản Lý Lớp Học'}
-                  </MenuItem>
-                  <Divider />
-                </>
-              )}
 
               <MenuItem onClick={handleLogOut}>{'Đăng xuất'}</MenuItem>
             </Menu>

@@ -36,10 +36,6 @@ const LoginForm: React.FC = () => {
     }
   };
 
-  const handleNavigateSignUp = () => {
-    router.push(Routes.Signup);
-  }
-
   useEffect(() => {
     const accessToken = reactLocalStorage.get('accessToken');
     if (accessToken && isLoggedIn) {
