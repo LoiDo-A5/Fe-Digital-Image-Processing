@@ -544,7 +544,67 @@ const ImageProcessor: React.FC = () => {
         🖼️ Ứng dụng Xử lý Ảnh
       </Typography>
 
-      {/* Color Analysis - important feature on top */}
+      {/* Chế độ xử lý (đưa lên đầu) */}
+      <Paper elevation={3} sx={{ p: 2, mb: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+        <Typography variant="subtitle1">Chế độ xử lý:</Typography>
+        <ToggleButtonGroup
+          color="primary"
+          value={processingMode}
+          exclusive
+          onChange={(_, val) => { if (val) setProcessingMode(val); }}
+        >
+          <ToggleButton value="frontend">Frontend (Canvas)</ToggleButton>
+          <ToggleButton value="backend">Backend (API)</ToggleButton>
+        </ToggleButtonGroup>
+      </Paper>
+
+      {/* Tải lên ảnh (đưa lên đầu) */}
+      <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
+        <Typography variant="h6" gutterBottom>
+          📁 Tải lên ảnh
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button
+            component="label"
+            variant="contained"
+            startIcon={<CloudUpload />}
+            size="large"
+          >
+            Chọn ảnh
+            <VisuallyHiddenInput
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+            />
+          </Button>
+          
+          {selectedFile && (
+            <Typography variant="body2" color="text.secondary">
+              📄 {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+            </Typography>
+          )}
+
+          <Tooltip title="Xóa tất cả và bắt đầu lại">
+            <IconButton onClick={resetAll} color="error">
+              <Delete />
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        {/* Alerts */}
+        {error && (
+          <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+        {success && (
+          <Alert severity="success" sx={{ mt: 2 }} onClose={() => setSuccess('')}>
+            {success}
+          </Alert>
+        )}
+      </Paper>
+
+      {/* Phân tích màu */}
       <Paper elevation={4} sx={{ p: 3, mb: 3, borderLeft: '6px solid #1976d2' }}>
         <Typography variant="h6" gutterBottom>
           🎯 Phân tích và phân biệt màu
@@ -712,65 +772,7 @@ const ImageProcessor: React.FC = () => {
         )}
       </Paper>
 
-      {/* Mode Toggle */}
-      <Paper elevation={3} sx={{ p: 2, mb: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-        <Typography variant="subtitle1">Chế độ xử lý:</Typography>
-        <ToggleButtonGroup
-          color="primary"
-          value={processingMode}
-          exclusive
-          onChange={(_, val) => { if (val) setProcessingMode(val); }}
-        >
-          <ToggleButton value="frontend">Frontend (Canvas)</ToggleButton>
-          <ToggleButton value="backend">Backend (API)</ToggleButton>
-        </ToggleButtonGroup>
-      </Paper>
-
-      {/* File Upload Section */}
-      <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h6" gutterBottom>
-          📁 Tải lên ảnh
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Button
-            component="label"
-            variant="contained"
-            startIcon={<CloudUpload />}
-            size="large"
-          >
-            Chọn ảnh
-            <VisuallyHiddenInput
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-            />
-          </Button>
-          
-          {selectedFile && (
-            <Typography variant="body2" color="text.secondary">
-              📄 {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-            </Typography>
-          )}
-
-          <Tooltip title="Xóa tất cả và bắt đầu lại">
-            <IconButton onClick={resetAll} color="error">
-              <Delete />
-            </IconButton>
-          </Tooltip>
-        </Box>
-
-        {/* Alerts */}
-        {error && (
-          <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError('')}>
-            {error}
-          </Alert>
-        )}
-        {success && (
-          <Alert severity="success" sx={{ mt: 2 }} onClose={() => setSuccess('')}>
-            {success}
-          </Alert>
-        )}
-      </Paper>
+      {/* (Đã chuyển Mode Toggle và Tải lên ảnh lên đầu trang) */}
 
       {/* Image Preview Section */}
       {(originalImage || processedImage) && (

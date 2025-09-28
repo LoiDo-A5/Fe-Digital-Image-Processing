@@ -14,8 +14,7 @@ const FooterPage: React.FC = () => {
               Giới Thiệu
             </Typography>
             <Typography variant="body2">
-              Một nền tảng quản lý học sinh hiện đại và dễ sử dụng, giúp
-              giáo viên dễ dàng theo dõi và quản lý thông tin học sinh, điểm số, và các hoạt động học tập.
+              Một nền tảng xử lý ảnh
             </Typography>
           </Grid>
 
@@ -36,7 +35,7 @@ const FooterPage: React.FC = () => {
               Cập Nhật Tin Tức Cùng Chúng Tôi
             </Typography>
             <Typography variant="body2">
-              Theo Dõi Chúng Tôi Để Cập Nhật Tin Tức Mới Nhất Về Phần Mềm Quản Lý Học Sinh
+              Theo Dõi Chúng Tôi Để Cập Nhật Tin Tức Mới Nhất Về Phần Mềm Xử Lý Ảnh
             </Typography>
             {/* Add social media icons or links here */}
           </Grid>
