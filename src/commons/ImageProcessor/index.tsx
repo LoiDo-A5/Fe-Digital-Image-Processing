@@ -260,10 +260,17 @@ const ImageProcessor: React.FC = () => {
 
       // Add additional parameters
       Object.keys(additionalData).forEach(key => {
+        const val = additionalData[key];
         if (key === 'effects') {
-          formData.append(key, JSON.stringify(additionalData[key]));
-        } else {
-          formData.append(key, additionalData[key].toString());
+          // DRF expects repeated fields for list in multipart: effects=a, effects=b, ...
+          if (Array.isArray(val)) {
+            val.forEach((item: string) => formData.append('effects', item));
+          } else if (typeof val === 'string') {
+            // In case a single effect string is passed
+            formData.append('effects', val);
+          }
+        } else if (val !== undefined && val !== null) {
+          formData.append(key, val.toString());
         }
       });
 
