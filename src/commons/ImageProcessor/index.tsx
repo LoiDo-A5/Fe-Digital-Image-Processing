@@ -420,63 +420,26 @@ const ImageProcessor: React.FC = () => {
     }
   };
 
-  const handleDownload = async () => {
-    if (!selectedFile) {
-      setError('Vui lòng chọn một file ảnh');
+  // (Removed) Backend download via API is disabled per request.
+
+  // Local download of the currently processed image (data URL)
+  const downloadCurrent = () => {
+    if (!processedImage) {
+      setError('Chưa có ảnh đã xử lý để tải xuống');
       return;
     }
-
-    setLoading(true);
     try {
-      const formData = new FormData();
-      formData.append('image', selectedFile);
-      
-      // Only send effects if there are any selected
-      if (selectedEffects.length > 0) {
-        formData.append('effects', JSON.stringify(selectedEffects));
-      }
-      
-      // Always send brightness and contrast values
-      formData.append('brightness', brightness.toString());
-      formData.append('contrast', contrast.toString());
-
-      // Debug logging
-      console.log('Download request data:', {
-        effects: selectedEffects,
-        brightness: brightness,
-        contrast: contrast,
-        fileName: selectedFile.name,
-        fileSize: selectedFile.size
-      });
-
-      const response = await fetch(API.IMAGE_PROCESSING.DOWNLOAD, {
-        method: 'POST',
-        body: formData
-      });
-
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `processed_${selectedFile.name}`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        setSuccess('Tải xuống thành công!');
-      } else {
-        // Get more detailed error information
-        const errorText = await response.text();
-        console.error('Download error:', response.status, errorText);
-        console.error('Response headers:', response.headers);
-        setError(`Lỗi khi tải xuống file: ${response.status} - ${errorText}`);
-      }
-    } catch (error) {
-      console.error('Download error:', error);
-      setError('Lỗi kết nối khi tải xuống');
-    } finally {
-      setLoading(false);
+      const a = document.createElement('a');
+      a.href = processedImage;
+      const name = selectedFile?.name || 'image.jpg';
+      const base = name.replace(/\.[^.]+$/, '');
+      a.download = `processed_${base}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setSuccess('Đã tải xuống ảnh hiện tại');
+    } catch {
+      setError('Không thể tải xuống ảnh hiện tại');
     }
   };
 
@@ -595,6 +558,18 @@ const ImageProcessor: React.FC = () => {
               </Grid>
             )}
           </Grid>
+          {processedImage && (
+            <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                variant="contained"
+                color="success"
+                startIcon={<Download />}
+                onClick={downloadCurrent}
+              >
+                Tải xuống ảnh đang hiển thị
+              </Button>
+            </Box>
+          )}
         </Paper>
       )}
 
@@ -808,24 +783,7 @@ const ImageProcessor: React.FC = () => {
         </Grid>
       </Grid>
 
-      {/* Download Section */}
-      {(processedImage || selectedEffects.length > 0) && (
-        <Paper elevation={3} sx={{ p: 3, mt: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            💾 Tải xuống
-          </Typography>
-          <Button
-            variant="contained"
-            color="success"
-            startIcon={<Download />}
-            onClick={handleDownload}
-            disabled={loading || !selectedFile}
-            size="large"
-          >
-            Tải xuống ảnh đã xử lý
-          </Button>
-        </Paper>
-      )}
+      {/* Download Section removed: backend download disabled. Use history items to download locally. */}
 
       {/* History Gallery */}
       {history.length > 0 && (
