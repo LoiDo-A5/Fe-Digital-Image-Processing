@@ -547,18 +547,18 @@ const ImageProcessor: React.FC = () => {
       {/* Color Analysis - important feature on top */}
       <Paper elevation={4} sx={{ p: 3, mb: 3, borderLeft: '6px solid #1976d2' }}>
         <Typography variant="h6" gutterBottom>
-          🎯 Phân tích & Phân biệt Màu (Color Analysis)
+          🎯 Phân tích và phân biệt màu
         </Typography>
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <FormControl fullWidth>
               <InputLabel>Chế độ</InputLabel>
               <Select value={caMode} label="Chế độ" onChange={(e) => setCaMode(e.target.value as any)}>
-                <MenuItem value="dominant_colors">Dominant Colors</MenuItem>
-                <MenuItem value="color_detection">Color Detection</MenuItem>
-                <MenuItem value="color_quantization">Color Quantization</MenuItem>
-                <MenuItem value="color_mask">Color Mask</MenuItem>
-                <MenuItem value="multi_segment">Multi-Segment</MenuItem>
+                <MenuItem value="dominant_colors">Màu chủ đạo</MenuItem>
+                <MenuItem value="color_detection">Phát hiện màu</MenuItem>
+                <MenuItem value="color_quantization">Giảm số lượng màu</MenuItem>
+                <MenuItem value="color_mask">Mặt nạ màu</MenuItem>
+                <MenuItem value="multi_segment">Phân đoạn đa vùng</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -574,31 +574,31 @@ const ImageProcessor: React.FC = () => {
                 <TextField fullWidth label="Màu mục tiêu (#RRGGBB)" value={caTargetColor} onChange={(e) => setCaTargetColor(e.target.value)} />
               </Grid>
               <Grid item xs={12} md={4}>
-                <TextField fullWidth type="number" label="Tolerance (1-100)" value={caTolerance} onChange={(e) => setCaTolerance(Number(e.target.value))} />
+                <TextField fullWidth type="number" label="Độ dung sai (1-100)" value={caTolerance} onChange={(e) => setCaTolerance(Number(e.target.value))} />
               </Grid>
             </>
           )}
           {caMode === 'color_quantization' && (
             <Grid item xs={12} md={6}>
-              <TextField fullWidth type="number" label="Quantization Levels (2-32)" value={caQuantLevels} onChange={(e) => setCaQuantLevels(Number(e.target.value))} />
+              <TextField fullWidth type="number" label="Mức lượng tử màu (2-32)" value={caQuantLevels} onChange={(e) => setCaQuantLevels(Number(e.target.value))} />
             </Grid>
           )}
           {caMode === 'color_mask' && (
             <>
               <Grid item xs={12} md={3}>
                 <FormControl fullWidth>
-                  <InputLabel>Color Space</InputLabel>
-                  <Select value={caColorSpace} label="Color Space" onChange={(e) => setCaColorSpace(e.target.value as any)}>
+                  <InputLabel>Không gian màu</InputLabel>
+                  <Select value={caColorSpace} label="Không gian màu" onChange={(e) => setCaColorSpace(e.target.value as any)}>
                     <MenuItem value="HSV">HSV</MenuItem>
                     <MenuItem value="RGB">RGB</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
               <Grid item xs={12} md={4}>
-                <TextField fullWidth label="Lower Range (e.g. 0,50,50)" value={caLowerRange} onChange={(e) => setCaLowerRange(e.target.value)} />
+                <TextField fullWidth label="Ngưỡng dưới (ví dụ: 0,50,50)" value={caLowerRange} onChange={(e) => setCaLowerRange(e.target.value)} />
               </Grid>
               <Grid item xs={12} md={5}>
-                <TextField fullWidth label="Upper Range (e.g. 10,255,255)" value={caUpperRange} onChange={(e) => setCaUpperRange(e.target.value)} />
+                <TextField fullWidth label="Ngưỡng trên (ví dụ: 10,255,255)" value={caUpperRange} onChange={(e) => setCaUpperRange(e.target.value)} />
               </Grid>
             </>
           )}
