@@ -632,12 +632,32 @@ const ImageProcessor: React.FC = () => {
             {caResult.dominant_colors && (
               <Box>
                 <Typography variant="subtitle1">Bảng màu chủ đạo</Typography>
-                <Grid container spacing={1} sx={{ mt: 1 }}>
-                  {caResult.dominant_colors.map((c: any, idx: number) => (
-                    <Grid item key={idx}>
-                      <Box sx={{ width: 36, height: 36, borderRadius: 1, border: '1px solid #ccc', backgroundColor: c.color_hex }} title={`${c.color_hex} - ${c.percentage?.toFixed?.(1) ?? c.percentage}%`} />
-                    </Grid>
-                  ))}
+                <Grid container spacing={2} sx={{ mt: 1 }}>
+                  {caResult.dominant_colors.map((c: any, idx: number) => {
+                    const percent = typeof c.percentage === 'number' ? c.percentage : parseFloat(c.percentage);
+                    const percentText = isNaN(percent) ? '-' : percent.toFixed(1) + '%';
+                    const hexText = c.color_hex?.toUpperCase?.() || c.color_hex;
+                    return (
+                      <Grid item xs={6} sm={4} md={2} key={idx}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                          <Box sx={{
+                            width: 72,
+                            height: 72,
+                            borderRadius: 2,
+                            border: '2px solid #fff',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                            backgroundColor: c.color_hex
+                          }} />
+                          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                            {percentText}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {hexText}
+                          </Typography>
+                        </Box>
+                      </Grid>
+                    );
+                  })}
                 </Grid>
               </Box>
             )}
