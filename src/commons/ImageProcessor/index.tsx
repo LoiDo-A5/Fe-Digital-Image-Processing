@@ -18,7 +18,9 @@ import {
   CircularProgress,
   Divider,
   IconButton,
-  Tooltip
+  Tooltip,
+  ToggleButton,
+  ToggleButtonGroup
 } from '@mui/material';
 import {
   CloudUpload,
@@ -83,6 +85,17 @@ const ImageProcessor: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
+  // processing mode: frontend (canvas) or backend (API)
+  const [processingMode, setProcessingMode] = useState<'frontend' | 'backend'>('backend');
+  // processed images history
+  const [history, setHistory] = useState<Array<{
+    id: string;
+    time: number;
+    effects: string[];
+    settings?: { brightness?: number; contrast?: number };
+    dataUrl: string;
+    fileName: string;
+  }>>([]);
   
   // Controls
   const [brightness, setBrightness] = useState(0);
@@ -97,6 +110,101 @@ const ImageProcessor: React.FC = () => {
     { value: 'contrast', label: 'Độ tương phản', icon: <Contrast /> },
     { value: 'histogram_eq', label: 'Cân bằng Histogram', icon: <AutoGraph /> }
   ];
+
+  // Load history from localStorage on mount
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem('image_processing_history');
+      if (raw) {
+        setHistory(JSON.parse(raw));
+      }
+    } catch {}
+  }, []);
+
+  // Persist history on change
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('image_processing_history', JSON.stringify(history));
+    } catch {}
+  }, [history]);
+
+  const addToHistory = (dataUrl: string, effects: string[], settings?: { brightness?: number; contrast?: number }) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    setHistory(prev => [
+      { id, time: Date.now(), effects, settings, dataUrl, fileName: selectedFile?.name || 'image' },
+      ...prev
+    ]);
+  };
+
+  const removeFromHistory = (id: string) => {
+    setHistory(prev => prev.filter(item => item.id !== id));
+  };
+
+  // ===== Frontend (Canvas) processing helpers =====
+  const imageFromFile = (file: File): Promise<HTMLImageElement> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      const reader = new FileReader();
+      reader.onload = e => {
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const canvasProcess = async (
+    file: File,
+    processor: (data: ImageData) => ImageData
+  ): Promise<string> => {
+    const img = await imageFromFile(file);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas not supported');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const processed = processor(imageData);
+    ctx.putImageData(processed, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.92);
+  };
+
+  const procGrayscale = (data: ImageData): ImageData => {
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+    return data;
+  };
+
+  const procNegative = (data: ImageData): ImageData => {
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = 255 - d[i];
+      d[i + 1] = 255 - d[i + 1];
+      d[i + 2] = 255 - d[i + 2];
+    }
+    return data;
+  };
+
+  const procBrightnessContrast = (brightnessVal: number, contrastVal: number) => (data: ImageData): ImageData => {
+    // brightnessVal: -100..100 (map to -255..255 roughly)
+    // contrastVal: 0.1..3.0 as factor
+    const d = data.data;
+    const bOffset = (brightnessVal / 100) * 255;
+    const c = contrastVal; // multiply factor
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = Math.max(0, Math.min(255, c * (d[i] - 128) + 128 + bOffset));
+      d[i + 1] = Math.max(0, Math.min(255, c * (d[i + 1] - 128) + 128 + bOffset));
+      d[i + 2] = Math.max(0, Math.min(255, c * (d[i + 2] - 128) + 128 + bOffset));
+    }
+    return data;
+  };
 
   const hsvChannelOptions = [
     { value: 'all', label: 'Tất cả kênh HSV' },
@@ -193,49 +301,123 @@ const ImageProcessor: React.FC = () => {
     }
   };
 
-  const handleGrayscale = () => {
-    processImage(API.IMAGE_PROCESSING.GRAYSCALE);
+  const handleGrayscale = async () => {
+    if (processingMode === 'frontend') {
+      if (!selectedFile) { setError('Vui lòng chọn một file ảnh'); return; }
+      setLoading(true);
+      try {
+        const dataUrl = await canvasProcess(selectedFile, procGrayscale);
+        setProcessedImage(dataUrl);
+        addToHistory(dataUrl, ['grayscale']);
+        setSuccess('Xử lý (frontend) đen trắng thành công');
+      } catch (e) {
+        setError('Lỗi xử lý ảnh ở frontend');
+      } finally { setLoading(false); }
+    } else {
+      processImage(API.IMAGE_PROCESSING.GRAYSCALE);
+    }
   };
 
-  const handleNegative = () => {
-    processImage(API.IMAGE_PROCESSING.NEGATIVE);
+  const handleNegative = async () => {
+    if (processingMode === 'frontend') {
+      if (!selectedFile) { setError('Vui lòng chọn một file ảnh'); return; }
+      setLoading(true);
+      try {
+        const dataUrl = await canvasProcess(selectedFile, procNegative);
+        setProcessedImage(dataUrl);
+        addToHistory(dataUrl, ['negative']);
+        setSuccess('Xử lý (frontend) âm bản thành công');
+      } catch (e) {
+        setError('Lỗi xử lý ảnh ở frontend');
+      } finally { setLoading(false); }
+    } else {
+      processImage(API.IMAGE_PROCESSING.NEGATIVE);
+    }
   };
 
-  const handleBrightnessContrast = () => {
-    processImage(API.IMAGE_PROCESSING.BRIGHTNESS_CONTRAST, {
-      brightness,
-      contrast
-    });
+  const handleBrightnessContrast = async () => {
+    if (processingMode === 'frontend') {
+      if (!selectedFile) { setError('Vui lòng chọn một file ảnh'); return; }
+      setLoading(true);
+      try {
+        const dataUrl = await canvasProcess(selectedFile, procBrightnessContrast(brightness, contrast));
+        setProcessedImage(dataUrl);
+        addToHistory(dataUrl, ['brightness', 'contrast'], { brightness, contrast });
+        setSuccess('Xử lý (frontend) độ sáng/tương phản thành công');
+      } catch (e) {
+        setError('Lỗi xử lý ảnh ở frontend');
+      } finally { setLoading(false); }
+    } else {
+      processImage(API.IMAGE_PROCESSING.BRIGHTNESS_CONTRAST, {
+        brightness,
+        contrast
+      });
+    }
   };
 
   const handleHSVChannels = () => {
-    processImage(API.IMAGE_PROCESSING.HSV_CHANNELS, {
-      channel: hsvChannel
-    });
+    if (processingMode === 'frontend') {
+      setError('Chuyển kênh HSV hiện chỉ hỗ trợ qua Backend');
+      return;
+    }
+    processImage(API.IMAGE_PROCESSING.HSV_CHANNELS, { channel: hsvChannel });
   };
 
   const handleHistogramEqualization = () => {
+    if (processingMode === 'frontend') {
+      setError('Cân bằng Histogram hiện chỉ hỗ trợ qua Backend');
+      return;
+    }
     processImage(API.IMAGE_PROCESSING.HISTOGRAM_EQUALIZATION);
   };
 
-  const handleMultipleEffects = () => {
+  const handleMultipleEffects = async () => {
     if (selectedEffects.length === 0) {
       setError('Vui lòng chọn ít nhất một hiệu ứng');
       return;
     }
 
-    const additionalData: Record<string, any> = {
-      effects: selectedEffects
-    };
+    if (processingMode === 'frontend') {
+      if (!selectedFile) { setError('Vui lòng chọn một file ảnh'); return; }
+      setLoading(true);
+      try {
+        // Compose processors in sequence
+        const processors: ((d: ImageData) => ImageData)[] = [];
+        selectedEffects.forEach(eff => {
+          if (eff === 'grayscale') processors.push(procGrayscale);
+          else if (eff === 'negative') processors.push(procNegative);
+          else if (eff === 'brightness' || eff === 'contrast') processors.push(procBrightnessContrast(brightness, contrast));
+        });
 
-    if (selectedEffects.includes('brightness')) {
-      additionalData.brightness = brightness;
-    }
-    if (selectedEffects.includes('contrast')) {
-      additionalData.contrast = contrast;
-    }
+        const dataUrl = await (async () => {
+          // Run all processors on the same canvas pipeline
+          const img = await imageFromFile(selectedFile);
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas not supported');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          ctx.drawImage(img, 0, 0);
+          let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          processors.forEach(proc => { imageData = proc(imageData); });
+          ctx.putImageData(imageData, 0, 0);
+          return canvas.toDataURL('image/jpeg', 0.92);
+        })();
 
-    processImage(API.IMAGE_PROCESSING.MULTIPLE_EFFECTS, additionalData);
+        setProcessedImage(dataUrl);
+        addToHistory(dataUrl, [...selectedEffects], { brightness, contrast });
+        setSuccess('Áp dụng (frontend) nhiều hiệu ứng thành công');
+      } catch (e) {
+        setError('Lỗi xử lý ảnh ở frontend');
+      } finally { setLoading(false); }
+    } else {
+      const additionalData: Record<string, any> = {
+        effects: selectedEffects,
+        brightness,
+        contrast
+      };
+      processImage(API.IMAGE_PROCESSING.MULTIPLE_EFFECTS, additionalData);
+    }
   };
 
   const handleDownload = async () => {
@@ -249,15 +431,23 @@ const ImageProcessor: React.FC = () => {
       const formData = new FormData();
       formData.append('image', selectedFile);
       
+      // Only send effects if there are any selected
       if (selectedEffects.length > 0) {
         formData.append('effects', JSON.stringify(selectedEffects));
-        if (selectedEffects.includes('brightness')) {
-          formData.append('brightness', brightness.toString());
-        }
-        if (selectedEffects.includes('contrast')) {
-          formData.append('contrast', contrast.toString());
-        }
       }
+      
+      // Always send brightness and contrast values
+      formData.append('brightness', brightness.toString());
+      formData.append('contrast', contrast.toString());
+
+      // Debug logging
+      console.log('Download request data:', {
+        effects: selectedEffects,
+        brightness: brightness,
+        contrast: contrast,
+        fileName: selectedFile.name,
+        fileSize: selectedFile.size
+      });
 
       const response = await fetch(API.IMAGE_PROCESSING.DOWNLOAD, {
         method: 'POST',
@@ -276,9 +466,14 @@ const ImageProcessor: React.FC = () => {
         document.body.removeChild(a);
         setSuccess('Tải xuống thành công!');
       } else {
-        setError('Lỗi khi tải xuống file');
+        // Get more detailed error information
+        const errorText = await response.text();
+        console.error('Download error:', response.status, errorText);
+        console.error('Response headers:', response.headers);
+        setError(`Lỗi khi tải xuống file: ${response.status} - ${errorText}`);
       }
     } catch (error) {
+      console.error('Download error:', error);
       setError('Lỗi kết nối khi tải xuống');
     } finally {
       setLoading(false);
@@ -311,6 +506,20 @@ const ImageProcessor: React.FC = () => {
       <Typography variant="h4" component="h1" gutterBottom align="center" sx={{ mb: 4 }}>
         🖼️ Ứng dụng Xử lý Ảnh
       </Typography>
+
+      {/* Mode Toggle */}
+      <Paper elevation={3} sx={{ p: 2, mb: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+        <Typography variant="subtitle1">Chế độ xử lý:</Typography>
+        <ToggleButtonGroup
+          color="primary"
+          value={processingMode}
+          exclusive
+          onChange={(_, val) => { if (val) setProcessingMode(val); }}
+        >
+          <ToggleButton value="frontend">Frontend (Canvas)</ToggleButton>
+          <ToggleButton value="backend">Backend (API)</ToggleButton>
+        </ToggleButtonGroup>
+      </Paper>
 
       {/* File Upload Section */}
       <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
@@ -615,6 +824,47 @@ const ImageProcessor: React.FC = () => {
           >
             Tải xuống ảnh đã xử lý
           </Button>
+        </Paper>
+      )}
+
+      {/* History Gallery */}
+      {history.length > 0 && (
+        <Paper elevation={3} sx={{ p: 3, mt: 3 }}>
+          <Typography variant="h6" gutterBottom>
+            🗂️ Ảnh đã xử lý (lưu cục bộ)
+          </Typography>
+          <Grid container spacing={2}>
+            {history.map(item => (
+              <Grid item xs={12} sm={6} md={4} key={item.id}>
+                <Card>
+                  <CardContent>
+                    <Typography variant="subtitle2" gutterBottom>
+                      {new Date(item.time).toLocaleString()}
+                    </Typography>
+                    <Box sx={{ textAlign: 'center' }}>
+                      <ImagePreview src={item.dataUrl} alt="Processed" />
+                    </Box>
+                    <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                      {item.effects.map(eff => (
+                        <Chip key={eff + item.id} size="small" label={eff} />
+                      ))}
+                    </Box>
+                  </CardContent>
+                  <CardActions sx={{ justifyContent: 'space-between' }}>
+                    <Button size="small" startIcon={<Download />} onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = item.dataUrl;
+                      a.download = `processed_${item.fileName || 'image'}.jpg`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    }}>Tải xuống</Button>
+                    <Button size="small" color="error" startIcon={<Delete />} onClick={() => removeFromHistory(item.id)}>Xóa</Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
         </Paper>
       )}
 
